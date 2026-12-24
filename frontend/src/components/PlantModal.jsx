@@ -171,11 +171,11 @@ export default function PlantModal({ isOpen, editingPlant, onClose, onSave }) {
           <label className="form-field">
             <span>Image URL <small>(optional)</small></span>
             <input
-              type="url"
+              type="text"
               name="imageUrl"
               value={form.imageUrl}
               onChange={handleChange}
-              placeholder="https://example.com/plant.jpg"
+              placeholder="https://example.com/plant.jpg or /plants/neem.jpg"
             />
           </label>
 
