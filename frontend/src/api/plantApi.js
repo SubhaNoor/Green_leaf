@@ -23,6 +23,11 @@ export const fetchPlants = async (params = {}) => {
   return handleResponse(res);
 };
 
+export const fetchPlantById = async (id) => {
+  const res = await fetch(`${PLANTS_URL}/${id}`);
+  return handleResponse(res);
+};
+
 export const createPlant = async (payload) => {
   const res = await fetch(PLANTS_URL, {
     method: "POST",

@@ -8,7 +8,7 @@ const CATEGORY_CLASS = {
   Medicinal: "cat-medicinal",
 };
 
-export default function PlantCard({ plant, onEdit, onDelete }) {
+export default function PlantCard({ plant, onSelect, onEdit, onDelete }) {
   const [imgError, setImgError] = useState(false);
 
   const showImage = Boolean(plant.imageUrl?.trim()) && !imgError;
@@ -21,8 +21,22 @@ export default function PlantCard({ plant, onEdit, onDelete }) {
         ? `Low stock (${plant.stock})`
         : `${plant.stock} in stock`;
 
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onSelect(plant);
+    }
+  };
+
   return (
-    <article className="plant-card">
+    <article
+      className="plant-card"
+      role="button"
+      tabIndex={0}
+      onClick={() => onSelect(plant)}
+      onKeyDown={handleKeyDown}
+      aria-label={`View details for ${plant.name}`}
+    >
       <div className="card-media">
         {showImage ? (
           <img
@@ -44,6 +58,12 @@ export default function PlantCard({ plant, onEdit, onDelete }) {
         <span className={`category-badge ${CATEGORY_CLASS[plant.category] || ""}`}>
           {plant.category}
         </span>
+        {plant.plantCode && (
+          <span className="code-badge" title={`Unique Plant ID: ${plant.plantCode}`}>
+            {plant.plantCode}
+          </span>
+        )}
+        <span className="view-hint">View details</span>
       </div>
 
       <div className="card-body">
@@ -64,7 +84,10 @@ export default function PlantCard({ plant, onEdit, onDelete }) {
             <button
               type="button"
               className="btn-icon-action"
-              onClick={() => onEdit(plant)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit(plant);
+              }}
               title={`Edit ${plant.name}`}
               aria-label={`Edit ${plant.name}`}
             >
@@ -76,7 +99,10 @@ export default function PlantCard({ plant, onEdit, onDelete }) {
             <button
               type="button"
               className="btn-icon-action danger"
-              onClick={() => onDelete(plant)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(plant);
+              }}
               title={`Delete ${plant.name}`}
               aria-label={`Delete ${plant.name}`}
             >

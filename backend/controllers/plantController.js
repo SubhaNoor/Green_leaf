@@ -4,6 +4,14 @@ import Plant from "../models/plantModel.js";
 // Helper to safely escape special regex characters in search queries
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// Build a MongoDB filter matching either a valid ObjectId or a GL-NNN plantCode
+const buildIdFilter = (id) => {
+  const trimmed = id.trim();
+  if (mongoose.Types.ObjectId.isValid(trimmed)) return { _id: trimmed };
+  if (/^GL-\d+$/i.test(trimmed)) return { plantCode: trimmed.toUpperCase() };
+  return null;
+};
+
 // @desc    Get all plants (with optional search, filter, and sort)
 // @route   GET /plants
 export const getAllPlants = async (req, res) => {
@@ -11,9 +19,13 @@ export const getAllPlants = async (req, res) => {
     const { search, category, minPrice, maxPrice, sort } = req.query;
     const filter = {};
 
-    // Search by plant name (case-insensitive)
+    // Search by plant name OR unique Plant ID (case-insensitive)
     if (search) {
-      filter.name = { $regex: escapeRegex(search.trim()), $options: "i" };
+      const safeSearch = escapeRegex(search.trim());
+      filter.$or = [
+        { name: { $regex: safeSearch, $options: "i" } },
+        { plantCode: { $regex: safeSearch, $options: "i" } },
+      ];
     }
 
     // Filter by category (case-insensitive exact match)
@@ -62,17 +74,16 @@ export const getAllPlants = async (req, res) => {
   }
 };
 
-// @desc    Get a single plant by ID
+// @desc    Get a single plant by MongoDB _id OR unique plantCode (e.g., GL-001)
 // @route   GET /plants/:id
 export const getPlantById = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ message: "Invalid plant ID" });
+    const filter = buildIdFilter(req.params.id);
+    if (!filter) {
+      return res.status(400).json({ message: "Invalid plant ID (use MongoDB _id or code like GL-001)" });
     }
 
-    const plant = await Plant.findById(id);
+    const plant = await Plant.findOne(filter);
     if (!plant) {
       return res.status(404).json({ message: "Plant not found" });
     }
@@ -87,9 +98,10 @@ export const getPlantById = async (req, res) => {
 // @route   POST /plants
 export const createPlant = async (req, res) => {
   try {
-    const { name, category, price, stock, description, imageUrl } = req.body;
+    const { plantCode, name, category, price, stock, description, imageUrl } = req.body;
 
     const plant = await Plant.create({
+      plantCode: plantCode?.trim() || undefined,
       name,
       category,
       price,
@@ -103,6 +115,9 @@ export const createPlant = async (req, res) => {
       data: plant,
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: "A plant with this unique ID already exists" });
+    }
     if (error.name === "ValidationError") {
       const errors = Object.values(error.errors).map((err) => err.message);
       return res.status(400).json({ message: "Validation failed", errors });
@@ -111,14 +126,13 @@ export const createPlant = async (req, res) => {
   }
 };
 
-// @desc    Update a plant by ID
+// @desc    Update a plant by MongoDB _id OR unique plantCode (e.g., GL-001)
 // @route   PUT /plants/:id
 export const updatePlant = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ message: "Invalid plant ID" });
+    const filter = buildIdFilter(req.params.id);
+    if (!filter) {
+      return res.status(400).json({ message: "Invalid plant ID (use MongoDB _id or code like GL-001)" });
     }
 
     const allowedFields = ["name", "category", "price", "stock", "description", "imageUrl"];
@@ -134,7 +148,7 @@ export const updatePlant = async (req, res) => {
       return res.status(400).json({ message: "Please provide at least one field to update" });
     }
 
-    const plant = await Plant.findByIdAndUpdate(id, updates, {
+    const plant = await Plant.findOneAndUpdate(filter, updates, {
       new: true,
       runValidators: true,
     });
@@ -156,17 +170,16 @@ export const updatePlant = async (req, res) => {
   }
 };
 
-// @desc    Delete a plant by ID
+// @desc    Delete a plant by MongoDB _id OR unique plantCode (e.g., GL-001)
 // @route   DELETE /plants/:id
 export const deletePlant = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ message: "Invalid plant ID" });
+    const filter = buildIdFilter(req.params.id);
+    if (!filter) {
+      return res.status(400).json({ message: "Invalid plant ID (use MongoDB _id or code like GL-001)" });
     }
 
-    const plant = await Plant.findByIdAndDelete(id);
+    const plant = await Plant.findOneAndDelete(filter);
     if (!plant) {
       return res.status(404).json({ message: "Plant not found" });
     }

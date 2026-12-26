@@ -3,8 +3,9 @@ import Header from "./components/Header.jsx";
 import FilterBar from "./components/FilterBar.jsx";
 import PlantCard from "./components/PlantCard.jsx";
 import PlantModal from "./components/PlantModal.jsx";
+import PlantDetailModal from "./components/PlantDetailModal.jsx";
 import DeleteModal from "./components/DeleteModal.jsx";
-import { fetchPlants, createPlant, updatePlant, deletePlant } from "./api/plantApi.js";
+import { fetchPlants, fetchPlantById, createPlant, updatePlant, deletePlant } from "./api/plantApi.js";
 
 const DEFAULT_FILTERS = {
   search: "",
@@ -23,6 +24,8 @@ export default function App() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPlant, setEditingPlant] = useState(null);
+  const [selectedPlant, setSelectedPlant] = useState(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
   const [deletingPlant, setDeletingPlant] = useState(null);
   const [toast, setToast] = useState(null);
 
@@ -74,6 +77,21 @@ export default function App() {
   const handleOpenEdit = (plant) => {
     setEditingPlant(plant);
     setModalOpen(true);
+  };
+
+  const handleSelectPlant = async (plant) => {
+    setSelectedPlant(plant);
+    setLoadingDetails(true);
+    try {
+      const res = await fetchPlantById(plant._id);
+      if (res?.data) {
+        setSelectedPlant((prev) => (prev?._id === plant._id ? res.data : prev));
+      }
+    } catch {
+      // Keep the already loaded card data if the refresh call fails
+    } finally {
+      setLoadingDetails(false);
+    }
   };
 
   const handleSave = async (payload) => {
@@ -176,6 +194,7 @@ export default function App() {
               <PlantCard
                 key={plant._id}
                 plant={plant}
+                onSelect={handleSelectPlant}
                 onEdit={handleOpenEdit}
                 onDelete={setDeletingPlant}
               />
@@ -195,6 +214,14 @@ export default function App() {
         editingPlant={editingPlant}
         onClose={() => setModalOpen(false)}
         onSave={handleSave}
+      />
+
+      <PlantDetailModal
+        plant={selectedPlant}
+        loadingDetails={loadingDetails}
+        onClose={() => setSelectedPlant(null)}
+        onEdit={handleOpenEdit}
+        onDelete={setDeletingPlant}
       />
 
       <DeleteModal

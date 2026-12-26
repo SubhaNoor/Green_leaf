@@ -15,7 +15,7 @@ export default function FilterBar({ filters, onChange, onReset, hasActiveFilters
           </svg>
           <input
             type="text"
-            placeholder="Search plants by name..."
+            placeholder="Search by name or Plant ID (e.g., GL-001)..."
             value={filters.search}
             onChange={(e) => handleField("search", e.target.value)}
           />

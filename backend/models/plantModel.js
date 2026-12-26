@@ -2,6 +2,13 @@ import mongoose from "mongoose";
 
 const plantSchema = new mongoose.Schema(
   {
+    plantCode: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+      uppercase: true,
+    },
     name: {
       type: String,
       required: [true, "Plant name is required"],
@@ -42,6 +49,28 @@ const plantSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+// Auto-generate a unique human-friendly Plant ID (e.g., GL-001, GL-092)
+plantSchema.pre("save", async function (next) {
+  if (this.plantCode) return next();
+  try {
+    const existing = await this.constructor
+      .find({ plantCode: /^GL-\d+$/ })
+      .select("plantCode")
+      .lean();
+
+    let maxNum = 0;
+    for (const doc of existing) {
+      const num = Number(doc.plantCode.replace("GL-", ""));
+      if (!Number.isNaN(num) && num > maxNum) maxNum = num;
+    }
+
+    this.plantCode = `GL-${String(maxNum + 1).padStart(3, "0")}`;
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 const Plant = mongoose.model("Plant", plantSchema);
 
